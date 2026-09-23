@@ -3,18 +3,17 @@ import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import yesBankLogo from "../assets/yesbank-logo.png";
 
-function Dashboard() {
+function Transactions() {
   const navigate = useNavigate();
 
-  const [user, setUser] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showBalance, setShowBalance] = useState(true);
+  const [error, setError] = useState("");
 
   const token = localStorage.getItem("bankingToken");
 
   useEffect(() => {
-    const loadDashboard = async () => {
+    const loadTransactions = async () => {
       if (!token) {
         navigate("/login");
         return;
@@ -22,135 +21,179 @@ function Dashboard() {
 
       try {
         setLoading(true);
+        setError("");
 
-        const headers = {
-          Authorization: `Bearer ${token}`,
-        };
-
-        const [userResponse, transactionResponse] =
-          await Promise.all([
-            api.get("/users/me", { headers }),
-            api.get("/transactions", { headers }),
-          ]);
-
-        const currentUser =
-          userResponse.data.user || userResponse.data;
-
-        setUser(currentUser);
+        const response = await api.get(
+          "/transactions",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
 
         setTransactions(
-          transactionResponse.data.transactions || []
+          response.data.transactions || []
         );
-      } catch (error) {
-        console.error("Dashboard loading error:", error);
 
-        if (error.response?.status === 401) {
-          localStorage.removeItem("bankingToken");
-          localStorage.removeItem("bankingUser");
-          navigate("/login");
-        }
+      } catch (err) {
+
+        console.error(
+          "Transaction loading error:",
+          err
+        );
+
+        setError(
+          err.response?.data?.message ||
+          "Unable to load transactions."
+        );
+
       } finally {
         setLoading(false);
       }
     };
 
-    loadDashboard();
+    loadTransactions();
+
   }, [navigate, token]);
 
-  const formatAmount = (amount) => {
-    return Number(amount || 0).toLocaleString("en-IN", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  };
+
+  // =====================================================
+  // FORMAT DATE
+  // =====================================================
 
   const formatDate = (date) => {
+
     if (!date) return "-";
 
-    return new Date(date).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+    return new Date(date).toLocaleDateString(
+      "en-IN",
+      {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      }
+    );
   };
+
+
+  // =====================================================
+  // FORMAT TIME
+  // =====================================================
 
   const formatTime = (date) => {
     if (!date) return "";
 
     return new Date(date).toLocaleTimeString("en-IN", {
+      timeZone: "Asia/Kolkata",
       hour: "2-digit",
       minute: "2-digit",
     });
   };
 
-  const getInitial = () => {
-    if (user?.name) {
-      return user.name.charAt(0).toUpperCase();
-    }
 
-    return "U";
+  // =====================================================
+  // FORMAT AMOUNT
+  // =====================================================
+
+  const formatAmount = (amount) => {
+
+    return Number(amount || 0).toLocaleString(
+      "en-IN",
+      {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }
+    );
   };
 
+
+  // =====================================================
+  // STATS
+  // =====================================================
+
+  const completedTransactions = transactions.filter(
+    (transaction) =>
+      transaction.status === "COMPLETED" &&
+      transaction.type === "DEBIT"
+  );
+
+  const totalTransferred = completedTransactions.reduce(
+    (total, transaction) =>
+      total + Number(transaction.amount || 0),
+    0
+  );
+
+
+  const successfulCount =
+    completedTransactions.length;
+
+
+  // =====================================================
+  // INITIAL
+  // =====================================================
+
+  const getInitial = (name) => {
+
+    return (
+      name?.charAt(0)?.toUpperCase() ||
+      "P"
+    );
+  };
+
+
+  // =====================================================
+  // UTR DISPLAY
+  // =====================================================
+
+  const getUTR = (transaction) => {
+
+    return (
+      transaction.utr ||
+      transaction.referenceId ||
+      "-"
+    );
+  };
+
+
+  // =====================================================
+  // LOGOUT
+  // =====================================================
+
   const handleLogout = () => {
-    localStorage.removeItem("bankingToken");
-    localStorage.removeItem("bankingUser");
+
+    localStorage.removeItem(
+      "bankingToken"
+    );
+
+    localStorage.removeItem(
+      "bankingUser"
+    );
+
     navigate("/login");
   };
 
-  const maskAccountNumber = (accountNumber) => {
-    if (!accountNumber) return "XXXXXXXXXXXX";
 
-    const account = String(accountNumber);
+  // =====================================================
+  // REFRESH
+  // =====================================================
 
-    if (account.length <= 4) {
-      return account;
-    }
-
-    return `•••• •••• ${account.slice(-4)}`;
+  const refreshTransactions = () => {
+    window.location.reload();
   };
 
-  // Mask PAN - show only last 4 characters
-  const maskPAN = (pan) => {
-    if (!pan) return "-";
 
-    const value = String(pan);
-
-    if (value.length <= 4) {
-      return value;
-    }
-
-    return `XXXXXX${value.slice(-4)}`;
-  };
-
-  // Mask Aadhaar - show only last 4 digits
-  const maskAadhaar = (aadhaar) => {
-    if (!aadhaar) return "-";
-
-    const value = String(aadhaar).replace(/\s/g, "");
-
-    if (value.length <= 4) {
-      return value;
-    }
-
-    return `XXXX XXXX ${value.slice(-4)}`;
-  };
-
-  const totalTransferred = transactions
-    .filter(
-      (transaction) =>
-        transaction.status === "COMPLETED" &&
-        transaction.type === "DEBIT"
-    )
-    .reduce(
-      (total, transaction) =>
-        total + Number(transaction.amount || 0),
-      0
-    );
+  // =====================================================
+  // LOADING
+  // =====================================================
 
   if (loading) {
+
     return (
-      <div className="dashboard-loading">
+      <div className="banking-loading">
+
         <div className="loading-card">
+
           <img
             src={yesBankLogo}
             alt="YES BANK"
@@ -159,403 +202,253 @@ function Dashboard() {
 
           <div className="loading-spinner"></div>
 
-          <p>Loading your banking dashboard...</p>
+          <p>
+            Loading transactions...
+          </p>
+
         </div>
+
       </div>
     );
   }
 
+
   return (
     <div className="dashboard-page">
 
-      {/* =====================================================
+      {/* ==========================================
           SIDEBAR
-      ===================================================== */}
+      ========================================== */}
 
       <aside className="sidebar">
 
         <div className="sidebar-logo">
+
           <img
             src={yesBankLogo}
             alt="YES BANK"
           />
+
         </div>
 
-        <div className="sidebar-divider"></div>
 
         <nav className="sidebar-nav">
 
           <button
+            className="nav-item"
+            onClick={() =>
+              navigate("/dashboard")
+            }
+          >
+            <span>⌂</span>
+            Dashboard
+          </button>
+
+
+          <button
+            className="nav-item"
+            onClick={() =>
+              navigate("/account")
+            }
+          >
+            <span>👤</span>
+            My Account
+          </button>
+
+
+          <button
+            className="nav-item"
+            onClick={() =>
+              navigate("/transfer")
+            }
+          >
+            <span>↗</span>
+            Transfer Money
+          </button>
+
+
+          <button
+            className="nav-item"
+            onClick={() =>
+              navigate("/payees")
+            }
+          >
+            <span>👥</span>
+            Payees
+          </button>
+
+
+          <button
             className="nav-item active"
-            onClick={() => navigate("/dashboard")}
+            onClick={() =>
+              navigate("/transactions")
+            }
           >
-            <span className="nav-icon">⌂</span>
-            <span>Dashboard</span>
-          </button>
-
-          <button
-            className="nav-item"
-            onClick={() => navigate("/account")}
-          >
-            <span className="nav-icon">◎</span>
-            <span>My Account</span>
-          </button>
-
-          <button
-            className="nav-item"
-            onClick={() => navigate("/transfer")}
-          >
-            <span className="nav-icon">⇄</span>
-            <span>Transfer Money</span>
-          </button>
-
-          <button
-            className="nav-item"
-            onClick={() => navigate("/payees")}
-          >
-            <span className="nav-icon">♙</span>
-            <span>Payees</span>
-          </button>
-
-          <button
-            className="nav-item"
-            onClick={() => navigate("/transactions")}
-          >
-            <span className="nav-icon">▤</span>
-            <span>Transactions</span>
+            <span>▤</span>
+            Transactions
           </button>
 
         </nav>
 
-        <div className="sidebar-bottom">
 
-          <div className="sidebar-security">
-            <div className="security-check">
-              ✓
-            </div>
+        <div className="sidebar-security">
 
-            <div>
-              <strong>Secure Banking</strong>
-              <span>Your session is protected</span>
-            </div>
+          <div className="security-icon">
+            🔒
           </div>
 
-          <button
-            className="logout-button"
-            onClick={handleLogout}
-          >
-            <span>↪</span>
-            Logout
-          </button>
+          <div>
+
+            <strong>
+              Secure Banking
+            </strong>
+
+            <span>
+              Your connection is protected
+            </span>
+
+          </div>
 
         </div>
+
+
+        <button
+          className="logout-button"
+          onClick={handleLogout}
+        >
+          <span>↪</span>
+          Logout
+        </button>
 
       </aside>
 
 
-      {/* =====================================================
+      {/* ==========================================
           MAIN
-      ===================================================== */}
+      ========================================== */}
 
       <main className="dashboard-main">
 
-        {/* =================================================
-            TOP HEADER
-        ================================================= */}
+        {/* HEADER */}
 
         <header className="dashboard-header">
 
-          <div className="dashboard-welcome">
+          <div>
 
             <p className="welcome-small">
-              PERSONAL BANKING
+              Account Activity
             </p>
 
             <h1>
-              Welcome back,{" "}
-              <span>
-                {user?.name || "Customer"}
-              </span>
+              Transaction History
             </h1>
-
-            <p className="welcome-date">
-              Here's your account overview for today.
-            </p>
 
           </div>
 
 
-          <div className="dashboard-header-right">
-
-            <button
-              className="header-icon-button"
-              type="button"
-              title="Notifications"
-            >
-              ♢
-            </button>
-
-            <div className="header-profile">
-
-              <div className="profile-circle">
-                {getInitial()}
-              </div>
-
-              <div className="profile-details">
-                <strong>
-                  {user?.name || "Customer"}
-                </strong>
-
-                <span>
-                  {user?.accountType || "Savings Account"}
-                </span>
-              </div>
-
-            </div>
-
+          <div className="profile-circle">
+            P
           </div>
 
         </header>
 
 
-        {/* =================================================
-            BALANCE HERO
-        ================================================= */}
+        {/* ==========================================
+            HERO
+        ========================================== */}
 
-        <section className="balance-hero">
+        <section className="transactions-hero">
 
-          <div className="balance-main">
+          <div className="transactions-hero-content">
 
-            <div className="balance-top-line">
-
-              <span>
-                AVAILABLE BALANCE
-              </span>
-
-              <button
-                type="button"
-                className="balance-visibility"
-                onClick={() =>
-                  setShowBalance(!showBalance)
-                }
-                title={
-                  showBalance
-                    ? "Hide balance"
-                    : "Show balance"
-                }
-              >
-                {showBalance ? "◉" : "○"}
-              </button>
-
+            <div className="transactions-hero-icon">
+              ▤
             </div>
-
-            <div className="balance-value">
-
-              <span>₹</span>
-
-              <strong>
-                {showBalance
-                  ? formatAmount(user?.balance)
-                  : "••••••••"}
-              </strong>
-
-            </div>
-
-
-            <div className="balance-account">
-
-              <span>
-                A/C
-              </span>
-
-              <strong>
-                {maskAccountNumber(
-                  user?.accountNumber
-                )}
-              </strong>
-
-              <span className="account-status">
-                <i></i>
-                ACTIVE
-              </span>
-
-            </div>
-
-          </div>
-
-
-          <div className="balance-side">
-
-            <div className="balance-side-icon">
-              ₹
-            </div>
-
-            <span>
-              ACCOUNT TYPE
-            </span>
-
-            <strong>
-              {user?.accountType ||
-                "Savings Account"}
-            </strong>
-
-            <small>
-              YES BANK
-            </small>
-
-          </div>
-
-        </section>
-
-
-        {/* =================================================
-            QUICK ACTIONS
-        ================================================= */}
-
-        <section className="dashboard-section">
-
-          <div className="section-heading">
 
             <div>
-              <span className="section-label">
-                SERVICES
-              </span>
+
+              <p className="transactions-eyebrow">
+                TRANSACTION HISTORY
+              </p>
 
               <h2>
-                Quick Actions
+                Track every transfer
               </h2>
+
+              <p>
+                View and monitor your recent banking
+                activity in one place.
+              </p>
+
             </div>
 
           </div>
 
 
-          <div className="quick-actions">
+          <div className="transaction-activity-badge">
 
-            <button
-              className="premium-action-card transfer-action"
-              onClick={() => navigate("/transfer")}
-            >
+            <span className="activity-dot"></span>
 
-              <div className="action-card-icon">
-                ⇄
-              </div>
+            <div>
 
-              <div className="action-card-content">
-                <h3>
-                  Transfer Money
-                </h3>
+              <strong>
+                Account Activity
+              </strong>
 
-                <p>
-                  Send money to a saved payee
-                </p>
-              </div>
+              <small>
+                Up to date
+              </small>
 
-              <span className="action-arrow">
-                →
-              </span>
-
-            </button>
-
-
-            <button
-              className="premium-action-card"
-              onClick={() => navigate("/payees")}
-            >
-
-              <div className="action-card-icon">
-                ♙
-              </div>
-
-              <div className="action-card-content">
-                <h3>
-                  Manage Payees
-                </h3>
-
-                <p>
-                  Add or manage your payees
-                </p>
-              </div>
-
-              <span className="action-arrow">
-                →
-              </span>
-
-            </button>
-
-
-            <button
-              className="premium-action-card"
-              onClick={() => navigate("/account")}
-            >
-
-              <div className="action-card-icon">
-                ◎
-              </div>
-
-              <div className="action-card-content">
-                <h3>
-                  My Account
-                </h3>
-
-                <p>
-                  View your account details
-                </p>
-              </div>
-
-              <span className="action-arrow">
-                →
-              </span>
-
-            </button>
-
-
-            <button
-              className="premium-action-card"
-              onClick={() =>
-                navigate("/transactions")
-              }
-            >
-
-              <div className="action-card-icon">
-                ▤
-              </div>
-
-              <div className="action-card-content">
-                <h3>
-                  Transactions
-                </h3>
-
-                <p>
-                  View your complete history
-                </p>
-              </div>
-
-              <span className="action-arrow">
-                →
-              </span>
-
-            </button>
+            </div>
 
           </div>
 
         </section>
 
 
-        {/* =================================================
-            OVERVIEW STATISTICS
-        ================================================= */}
+        {/* ==========================================
+            ERROR
+        ========================================== */}
 
-        <section className="dashboard-stats">
+        {error && (
 
-          <div className="stat-card">
+          <div className="transfer-message error">
 
-            <div className="stat-icon">
-              ↗
+            <span>!</span>
+
+            <div>
+
+              <strong>
+                Unable to load transactions
+              </strong>
+
+              <p>
+                {error}
+              </p>
+
+            </div>
+
+          </div>
+
+        )}
+
+
+        {/* ==========================================
+            STATS
+        ========================================== */}
+
+        <section className="transaction-stats">
+
+          <div className="transaction-stat-card">
+
+            <div className="transaction-stat-icon">
+              ▤
             </div>
 
             <div>
+
               <span>
-                TOTAL TRANSFERS
+                TOTAL TRANSACTIONS
               </span>
 
               <strong>
@@ -563,54 +456,61 @@ function Dashboard() {
               </strong>
 
               <small>
-                Transactions recorded
+                All recorded activity
               </small>
+
             </div>
 
           </div>
 
 
-          <div className="stat-card">
+          <div className="transaction-stat-card">
 
-            <div className="stat-icon green">
+            <div className="transaction-stat-icon success-stat">
+              ✓
+            </div>
+
+            <div>
+
+              <span>
+                SUCCESSFUL TRANSFERS
+              </span>
+
+              <strong>
+                {successfulCount}
+              </strong>
+
+              <small>
+                Completed successfully
+              </small>
+
+            </div>
+
+          </div>
+
+
+          <div className="transaction-stat-card">
+
+            <div className="transaction-stat-icon amount-stat">
               ₹
             </div>
 
             <div>
+
               <span>
                 TOTAL TRANSFERRED
               </span>
 
               <strong>
-                ₹{formatAmount(totalTransferred)}
+                ₹{formatAmount(
+                  totalTransferred
+                )}
               </strong>
 
               <small>
-                Across your transactions
+                Successfully transferred
               </small>
-            </div>
 
-          </div>
-
-
-          <div className="stat-card">
-
-            <div className="stat-icon purple">
-              ✓
-            </div>
-
-            <div>
-              <span>
-                ACCOUNT STATUS
-              </span>
-
-              <strong className="active-stat">
-                Active
-              </strong>
-
-              <small>
-                Banking access available
-              </small>
             </div>
 
           </div>
@@ -618,380 +518,222 @@ function Dashboard() {
         </section>
 
 
-        {/* =================================================
-            TRANSACTIONS + ACCOUNT STATUS
-        ================================================= */}
+        {/* ==========================================
+            TRANSACTIONS
+        ========================================== */}
 
-        <div className="dashboard-two-column">
+        <section className="transactions-card">
 
+          <div className="transactions-header">
 
-          {/* RECENT TRANSACTIONS */}
+            <div>
 
-          <section className="dashboard-section transactions-panel">
+              <p className="section-eyebrow">
+                ACCOUNT ACTIVITY
+              </p>
 
-            <div className="section-heading">
-
-              <div>
-                <span className="section-label">
-                  ACTIVITY
-                </span>
-
-                <h2>
-                  Recent Transactions
-                </h2>
-              </div>
-
-              {transactions.length > 0 && (
-                <button
-                  className="view-link"
-                  onClick={() =>
-                    navigate("/transactions")
-                  }
-                >
-                  View All →
-                </button>
-              )}
-
-            </div>
-
-
-            {transactions.length === 0 ? (
-
-              <div className="empty-transactions">
-
-                <div className="empty-icon">
-                  ▤
-                </div>
-
-                <h3>
-                  No transactions yet
-                </h3>
-
-                <p>
-                  Your recent transfers will
-                  appear here.
-                </p>
-
-              </div>
-
-            ) : (
-
-              <div className="recent-transactions">
-
-                {transactions
-                  .slice(0, 5)
-                  .map((transaction) => (
-
-                    <div
-                      className="premium-transaction"
-                      key={transaction._id}
-                    >
-
-                      <div className="transaction-left">
-
-                        <div className="transaction-icon">
-                          ↗
-                        </div>
-
-                        <div className="transaction-info">
-
-                          <strong>
-                            {transaction.payeeName ||
-                              "Money Transfer"}
-                          </strong>
-
-                          <span>
-                            {transaction.description ||
-                              "Money Transfer"}
-                          </span>
-
-                          <small>
-                            {formatDate(
-                              transaction.createdAt
-                            )}
-                            {" • "}
-                            {formatTime(
-                              transaction.createdAt
-                            )}
-                          </small>
-
-                        </div>
-
-                      </div>
-
-
-                      <div className="transaction-right">
-
-                        <strong
-                          className={
-                            transaction.type === "CREDIT"
-                              ? "credit-amount"
-                              : "debit-amount"
-                          }
-                        >
-                          {transaction.type === "CREDIT" ? "+ ₹" : "- ₹"}
-                          {formatAmount(transaction.amount)}
-                        </strong>
-
-                        <span className="recent-status">
-                          <i></i>
-                          {transaction.status ||
-                            "COMPLETED"}
-                        </span>
-
-                      </div>
-
-                    </div>
-
-                  ))}
-
-              </div>
-
-            )}
-
-          </section>
-
-
-          {/* ACCOUNT SECURITY */}
-
-          <section className="dashboard-section account-health-panel">
-
-            <div className="section-heading">
-
-              <div>
-                <span className="section-label">
-                  ACCOUNT
-                </span>
-
-                <h2>
-                  Account Overview
-                </h2>
-              </div>
-
-            </div>
-
-
-            <div className="account-health">
-
-              <div className="health-circle">
-                <div>
-                  <strong>100%</strong>
-                  <span>Secure</span>
-                </div>
-              </div>
-
-              <h3>
-                Your account is active
-              </h3>
+              <h2>
+                All Transactions
+              </h2>
 
               <p>
-                Your banking access is currently
-                active and protected.
+                Your latest money transfers and account
+                activity.
               </p>
 
             </div>
 
 
-            <div className="security-list">
-
-              <div className="security-item">
-                <span>✓</span>
-
-                <div>
-                  <strong>
-                    Account Status
-                  </strong>
-
-                  <small>
-                    Active
-                  </small>
-                </div>
-              </div>
-
-              <div className="security-item">
-                <span>✓</span>
-
-                <div>
-                  <strong>
-                    Account Type
-                  </strong>
-
-                  <small>
-                    {user?.accountType ||
-                      "Savings Account"}
-                  </small>
-                </div>
-              </div>
-
-              <div className="security-item">
-                <span>✓</span>
-
-                <div>
-                  <strong>
-                    Bank
-                  </strong>
-
-                  <small>
-                    YES BANK
-                  </small>
-                </div>
-              </div>
-
-            </div>
-
-          </section>
-
-        </div>
-
-
-        {/* =================================================
-            ACCOUNT INFORMATION
-        ================================================= */}
-
-        <section className="account-information">
-
-          <div className="account-information-header">
-
-            <div>
-              <span className="section-label">
-                ACCOUNT DETAILS
-              </span>
-
-              <h2>
-                Your Banking Information
-              </h2>
-            </div>
-
             <button
-              type="button"
-              onClick={() => navigate("/account")}
+              className="refresh-button"
+              onClick={
+                refreshTransactions
+              }
             >
-              View Full Account →
+              ↻ Refresh
             </button>
 
           </div>
 
 
-          <div className="account-information-grid">
+          {transactions.length === 0 ? (
 
-            <div>
-              <span>
-                ACCOUNT NUMBER
-              </span>
+            /* ======================================
+               EMPTY STATE
+            ====================================== */
 
-              <strong>
-                {user?.accountNumber || "-"}
-              </strong>
-            </div>
+            <div className="transactions-empty">
 
+              <div className="transactions-empty-icon">
+                ▤
+              </div>
 
-            <div>
-              <span>
-                ACCOUNT TYPE
-              </span>
+              <p className="section-eyebrow">
+                NO ACTIVITY
+              </p>
 
-              <strong>
-                {user?.accountType ||
-                  "Savings Account"}
-              </strong>
-            </div>
+              <h3>
+                No Transactions Yet
+              </h3>
 
+              <p>
+                Your completed transfers will appear
+                here once you make your first transaction.
+              </p>
 
-            <div>
-              <span>
-                BANK
-              </span>
-
-              <strong>
-                YES BANK
-              </strong>
-            </div>
-
-
-            <div>
-              <span>
-                BRANCH
-              </span>
-
-              <strong>
-                {user?.branch || "-"}
-              </strong>
-            </div>
-
-
-            <div>
-              <span>
-                PAN
-              </span>
-
-              <strong>
-                {maskPAN(user?.pan)}
-              </strong>
-            </div>
-
-
-            <div>
-              <span>
-                AADHAAR
-              </span>
-
-              <strong>
-                {maskAadhaar(user?.aadhaar)}
-              </strong>
-            </div>
-
-
-            <div>
-              <span>
-                MOBILE
-              </span>
-
-              <strong>
-                {user?.phone || "-"}
-              </strong>
-            </div>
-
-
-            <div>
-              <span>
-                STATUS
-              </span>
-
-              <strong className="status-active">
-                ● Active
-              </strong>
-            </div>
-
-
-            <div className="account-address">
-
-              <span>
-                ADDRESS
-              </span>
-
-              <strong>
-                {user?.address || "-"}
-              </strong>
+              <button
+                className="primary-button"
+                onClick={() =>
+                  navigate("/transfer")
+                }
+              >
+                Transfer Money →
+              </button>
 
             </div>
+
+          ) : (
+
+            <>
+
+              {/* ==================================
+                  ALL TRANSACTIONS
+                  One header + one row per transaction
+              ================================== */}
+
+              <div className="transactions-table-wrapper">
+                <table className="transactions-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>UTR</th>
+                      <th>Date</th>
+                      <th>Amount</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {transactions.map((transaction) => (
+                      <tr key={transaction._id}>
+                        {/* NAME */}
+                        <td>
+                          <div className="transaction-payee">
+                            <div className="transaction-avatar">
+                              {getInitial(transaction.payeeName)}
+                            </div>
+
+                            <div>
+                              <strong>
+                                {transaction.payeeName || "Money Transfer"}
+                              </strong>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* TYPE */}
+                        <td>
+                          <span className="transfer-type-badge">
+                            {transaction.transferType || "-"}
+                          </span>
+                        </td>
+
+                        {/* UTR */}
+                        <td>
+                          <span className="reference-id">
+                            {getUTR(transaction)}
+                          </span>
+                        </td>
+
+                        {/* DATE */}
+                        <td>
+                          <div className="transaction-date-block">
+                            <strong>
+                              {formatDate(transaction.createdAt)}
+                            </strong>
+                            <span>
+                              {formatTime(transaction.createdAt)}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* AMOUNT */}
+                        <td>
+                          <span
+                            className={
+                              transaction.type === "CREDIT"
+                                ? "credit-amount"
+                                : "debit-amount"
+                            }
+                          >
+                            {transaction.type === "CREDIT" ? "+ ₹" : "- ₹"}
+                            {formatAmount(transaction.amount)}
+                          </span>
+                        </td>
+
+                        {/* STATUS */}
+                        <td>
+                          <span
+                            className={`transaction-status ${
+                              transaction.status === "COMPLETED"
+                                ? "completed"
+                                : "failed"
+                            }`}
+                          >
+                            {transaction.status === "COMPLETED"
+                              ? "✓ Completed"
+                              : "✕ Failed"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+            </>
+          )}
+
+        </section>
+
+
+        {/* ==========================================
+            SECURITY NOTE
+        ========================================== */}
+
+        <section className="transaction-security-banner">
+
+          <div className="transaction-security-icon">
+            🔐
+          </div>
+
+          <div>
+
+            <strong>
+              Your transactions are secure
+            </strong>
+
+            <p>
+              Every transfer is authenticated and
+              recorded with a unique UTR for your records.
+            </p>
 
           </div>
 
         </section>
 
 
-        {/* =================================================
-            FOOTER
-        ================================================= */}
+        {/* FOOTER */}
 
         <footer className="dashboard-footer">
 
           <span>
-            © 2026 Banking Management System
+            YES BANK Digital Banking
           </span>
 
           <span>
-            Secure Digital Banking
+            Secure • Simple • Connected
           </span>
 
         </footer>
@@ -1002,4 +744,4 @@ function Dashboard() {
   );
 }
 
-export default Dashboard;
+export default Transactions;
