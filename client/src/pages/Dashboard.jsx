@@ -639,24 +639,24 @@ function Dashboard() {
 
         </section>
 
-        {isFrozenAccount && (
-  // <div className="account-freeze-alert" role="alert">
-  //   <div className="freeze-alert-icon">
-  //     !
-  //   </div>
+        {/* {isFrozenAccount && (
+  <div className="account-freeze-alert" role="alert">
+    <div className="freeze-alert-icon">
+      !
+    </div>
 
-  //   <div className="freeze-alert-content">
-  //     <strong>
-  //       Active
-  //     </strong>
+    <div className="freeze-alert-content">
+      <strong>
+        Active
+      </strong>
 
-  //     <p>
-  //       Due to high transaction activity.
-  //       Please contact the bank for further assistance.
-  //     </p>
-  //   </div>
-  // </div>
-)}
+      <p>
+        Due to high transaction activity.
+        Please contact the bank for further assistance.
+      </p>
+    </div>
+  </div>
+)} */}
 
 
         {/* =================================================
