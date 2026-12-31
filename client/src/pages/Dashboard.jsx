@@ -647,7 +647,7 @@ function Dashboard() {
 
     <div className="freeze-alert-content">
       <strong>
-        YOUR ACCOUNT HAS BEEN FROZEN
+        Active
       </strong>
 
       <p>
