@@ -822,16 +822,14 @@ function Dashboard() {
               </div>
 
               <h3>
-                {isFrozenAccount
-                  ? "Your account has been frozen"
-                  : "Your account is active"}
+                {"Your account is active"}
               </h3>
 
-              <p>
+              {/* <p>
                 {isFrozenAccount
                   ? "Your banking access is currently restricted due to high transaction activity."
                   : "Your banking access is currently active and protected."}
-              </p>
+              </p> */}
 
             </div>
 
