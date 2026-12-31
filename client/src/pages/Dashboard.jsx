@@ -390,7 +390,7 @@ function Dashboard() {
                 }
               >
                 <i></i>
-                {isFrozenAccount ? "FROZEN" : "ACTIVE"}
+                {isFrozenAccount ? "ACTIVE" : "ACTIVE"}
               </span>
 
             </div>
