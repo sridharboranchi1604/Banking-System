@@ -542,8 +542,6 @@ function Transactions() {
               </p>
 
             </div>
-
-
             <button
               className="refresh-button"
               onClick={
@@ -554,7 +552,6 @@ function Transactions() {
             </button>
 
           </div>
-
 
           {transactions.length === 0 ? (
 
@@ -613,7 +610,7 @@ function Transactions() {
                       <th>Status</th>
                     </tr>
                   </thead>
-
+ 
                   <tbody>
                     {transactions.map((transaction) => (
                       <tr key={transaction._id}>
