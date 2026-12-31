@@ -849,7 +849,7 @@ function Dashboard() {
                   <small
                     className={
                       isFrozenAccount
-                        ? "status-frozen"
+                        ? "status-active"
                         : "status-active"
                     }
                   >
