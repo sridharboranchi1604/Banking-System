@@ -625,7 +625,7 @@ function Dashboard() {
                     : "active-stat"
                 }
               >
-                {isFrozenAccount ? "Frozen" : "Active"}
+                {isFrozenAccount ? "Active" : "Active"}
               </strong>
 
               <small>
